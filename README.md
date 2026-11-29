@@ -1,174 +1,187 @@
-[README.md](https://github.com/user-attachments/files/34880972/README.md)
 # NeuroLife
 
-NeuroLife 是一个基于 [Britneycode/dsh-fish-soul](https://github.com/Britneycode/dsh-fish-soul) 扩展的 DeepSeek Harness（DSH）插件。它保留了上游的人格、记忆和日常机制，并增加了自我模型、后台记忆审阅和 RamKo 提案审核等功能。
+**让 AI 角色在持续对话中使用人格、长期记忆、情绪、思考、立场、目标与互动经验。**
 
-> **测试版。所有功能均处于测试阶段。** 当前提供 Windows 新环境测试包。建议在独立 DSH profile 中创建新人格，用合成数据验收。换机安装和不同 DSH 版本的兼容性仍待验证。
+NeuroLife 是一个基于 [Fish Soul](https://github.com/Britneycode/dsh-fish-soul) 扩展、运行于 **DeepSeek Harness（DSH）** 的 AI 角色认知与交互插件。它不是独立的大语言模型，也不声称 AI 具有真实意识；回复、理解和提炼仍依赖使用者在 DSH 中配置的模型。
 
-## NeuroLife 在 Fish Soul 上实现了什么
+> **项目状态：Beta / 开发测试候选（截至 2026-11-29）**  
+> 已完成大量模块开发、源码审计和部分隔离验证，**不代表所有功能已通过真实 DSH Host 验收**。当前 GitHub Release 仍处于草稿准备阶段；安全、第三方许可证与完整自动安装方面仍有发布阻断。**请不要将当前候选当作已验证的稳定版或直接覆盖现有角色数据。**
 
-**它把聊天中积累的记忆、后台产生的思考和 RamKo 审核接了起来。** 聊天时，角色能带着相关记忆继续对话；后台运行时，插件能整理近期思考，并把值得确认的事项列到待审区。
+### 文档导航
 
-| 功能 | 你实际能看到什么 |
+| 想了解什么 | 阅读 |
 | --- | --- |
-| 自我模型 | 在 RamKo 查看近期思考里识别出的计划、短时情绪和偏好，查看支持证据数、不确定性和判断变化。证据不足的记录保留为无法判断。 |
-| 定期记忆审阅 | Owner 开启后，后台约每 10 分钟扫描近 30 天符合条件的长期记忆，寻找金额记录不一致、同一对象的偏好方向变化、反复提及但缺少完成记录的约定。符合条件的事项生成带脱敏摘要的待审提案，同一事项重复扫描会去重。 |
-| RamKo 提案审核 | Owner 可以提交草稿，也可以对后台生成的提案选择采纳或拒绝。提案和审核结果保存在本地，重启后可继续查看。 |
+| 全部功能、设计思路 | [插件功能介绍](NEUROLIFE_PLUGIN_INTRO.md) |
+| 下载安装、配置、使用、备份 | [中文使用手册](NEUROLIFE_USER_GUIDE.md) |
+| 将安装任务交给 DSH Agent | [DSH 安装说明](INSTALL_NEUROLIFE_WITH_DSH.md) |
+| 发布包与版本 | [GitHub Releases](https://github.com/rimho721-maker/NeuroLife/releases)（当前候选可能尚未公开） |
 
-例如，两条长期记忆把同一笔欠款分别记为 **160 文**和 **175 文**。符合规则时，RamKo 会显示一条金额不一致提案，供 Owner 确认。审核会保存决定；实际修正记忆需要另行操作。
+## 一、NeuroLife 能做什么？
 
-页面手动提交和审核已在原环境实测。定期审阅的生成与去重已通过合成测试，新机运行仍待验收。
+设计原则是 **一个认知核心、多种交互入口**。DSH 对话、QQ 和可选的语音/屏幕/虚拟形象组件复用 NeuroLife 的认知与记忆机制，而不是为每个渠道单独建立一个人格大脑。
 
-## 其他能力
-
-| 模块 | 功能 |
-| --- | --- |
-| 人格与日常 | 人格模板、角色卡、心境、日记、主动开口、目标与承诺 |
-| 长期记忆 | 记忆记录与纠正、关键词召回、Embedding 向量召回 |
-| 外部集成 | 可选的 QQ、绘图、语音等功能，需分别配置对应服务 |
-
-审核只记录 Owner 的决定。修改记忆、创建 Goal 或执行外部动作需要另行操作。当前 DSH 桌面工具无法取得提交所需的可信 Owner 身份，手动提交请使用 RamKo 页面表单。
-
-## 运行原理
-
-1. **会话与回复。** DSH 接收消息并运行 Agent。Fish Soul 根据当前会话和说话人，从本地召回相关记忆，再把人格、心境和相关记忆组合进模型上下文。模型生成回复。符合条件的会话可以在之后提取事实、事件和感受，写入长期记忆。
-2. **记忆召回。** 文本检索使用 BM25。启用 Embedding 时，也可做语义向量检索，再用 RRF 融合两路排序。Fish Soul 根据人物、会话和可见性筛选可进入上下文的记忆。
-3. **后台分析与人工审核。** 自我模型分析已有 Thought，定期记忆审阅则按独立开关扫描符合范围的长期记忆。符合条件的事项生成待审提案，由 RamKo 展示。Owner 审核只记录决定；原始记忆和审核状态保存在各自的本地 SQLite 数据库中。
-
-DSH 通过 profile 加载 `dsh-fish-soul`。RamKo 是 Fish Soul 在 DSH 内的管理界面。Embedding、QQ 的 OneBot/SnowLuma、绘图和语音通过各自的配置接入。
-
-## 安装
-
-### 运行依赖
-
-| 依赖 | 用途 | 获取方式 |
+| 系统 | 作用 | 当前实现和验证情况 |
 | --- | --- | --- |
-| Windows x64、DSH Desktop 0.2.1-rc.5 | 当前测试目标环境 | 新机安装 DSH Desktop |
-| Node 24.21.0 | 运行插件和内置 SQLite | 可使用 DSH 自带的 Node 运行时 |
-| pnpm 11.28.5 | 安装 profile 依赖 | 新机准备，版本与原测试环境对齐 |
-| `@deepseek-ai/dsh-tools`、`@deepseek-ai/schemastery` | 插件声明的宿主依赖 | 通常由 DSH 环境提供 |
-| 聊天模型及其凭证 | 验证聊天收发 | 在新机 DSH 中单独配置，测试包不含凭证 |
-| Ollama + `bge-m3` | 新机验收必需，用于记忆向量化和语义召回 | 按下文安装并下载模型 |
-| QQ 接入、图像生成、STT/TTS | 可选功能 | 按需配置，见测试包中的 `docs/EXTERNAL_DEPENDENCIES.md` |
+| **Persona / World Info** | 人格卡、角色背景、表达风格、关系与世界书 | 已有插件配置及控制台管理代码；新版独立 Host 载入待验证 |
+| **Memory** | 记录、整理、纠正长期记忆和事件 | SQLite 写入、基础记忆查询已通过隔离测试 |
+| **FactStick** | 依据来源提取和组织结构化事实 | 已有事实处理及来源相关逻辑；真实场景效果仍需回归 |
+| **BM25 + Embedding + RRF** | 关键词召回、语义向量检索与混合排序 | BM25 隔离通过；本地 BGE 真实向量推理/召回通过；完整 Host 链路待验收 |
+| **Mood** | 保存情绪状态，参与回复与行为调度 | 已实现相应模块和上下文接入；不同场景表现待验证 |
+| **Thought** | 后台思考、近期主题与可追溯记录 | 已有生成、保存、读取及部分上下文链路 |
+| **Stance** | 保存角色立场、偏好及相关证据 | 已有记录与读取机制；长期变化效果待持续观察 |
+| **Goal / Growth** | 目标、进度、成长证据 | 已有内部记录与管理功能；不等于能自动执行外部工具 |
+| **Self Model / RamKo** | 自我模型、Owner 记忆审阅、提案采纳/拒绝 | 管理页手动审核在原环境有实际证据；后台审阅有隔离测试；新机需重新验收 |
+| **NextGen P0–P6** | 表达诊断、偏好、主题注意力、有限主动性、自我认知、经验 | 各阶段已有代码和部分接线，但运行成熟度不同，见下文 |
+| **QQ 与多模态扩展** | QQ 私聊/群聊、语音、屏幕事件、Live2D 等 | 需要独立网关、服务与授权；不能把接口代码存在视为全链路已验证 |
 
-### 安装步骤
+### NextGen P0–P6
 
-1. 下载并解压 `NeuroLife_Windows_NewMachine_20261116.zip`，打开解压目录里的 `docs/INSTALL.md`。
-2. 安装 DSH Desktop。设置独立的 `DSH_HOME`，例如 `C:\NeuroLife\dsh-home`，用它启动测试实例。后续启动时沿用这个目录。
-3. 将解压得到的 `plugin/` 放到固定位置。按安装说明用 `profile/package.json.template` 配置独立 profile，将 `{{PLUGIN_PATH}}` 替换为插件的实际路径。确认 `dsh.profile.bundles` 中有 `dsh-fish-soul`，再按说明链接插件并运行 `pnpm install`。包内的参考锁文件包含占位符，用新机生成的锁文件安装。
-4. 启动 DSH，确认「插件」列表有 `dsh-fish-soul`，再打开 **RamKo → 人格 / 角色**，创建新人格。
-5. 按下文配置 Embedding，再按测试包内的 `docs/ACCEPTANCE.md` 验收聊天收发、合成记忆写入、文本和向量召回，以及提案提交和审核。
+| 阶段 | 能力 | 现状与边界 |
+| --- | --- | --- |
+| **P0** | 观察互动和表达问题 | 有诊断代码，但不保证自动改善语气 |
+| **P1** | 从明确反馈记录表达偏好 | 有持久化与上下文路径；作用域匹配、重复证据处理存在待修复项 |
+| **P2** | 记录持续关注的主题，向 Thought 提供上下文 | 已有相关接线，不负责替代所有调度器 |
+| **P3** | 基于 Thought、Mood、Goal 等尝试有限主动互动 | 存在 Owner/冷却等门控；需真正启用主动渠道，并验收真实发送及去重 |
+| **P4** | 接纳桌面语音、See-Now 等事件 | 依赖外部服务；不会安装后自动获得麦克风或屏幕权限 |
+| **P5** | 汇集成长与自我模型证据 | 支持审阅投影，不等于自动改写 Persona |
+| **P6** | 保存并有限应用互动反馈与经验 | 部分候选和生产配置已启用；真实跨场景作用、作用域仍需验收 |
 
-## 配置与数据
+**重要区别：**「源码已经实现」「隔离测试通过」「插件在 DSH 中注册」「真实 Host 加载成功」「对话中效果已验证」是不同的状态，不应混为一谈。
 
-将测试包内的 `config/fish-soul-config.template.json` 复制为 `<DSH_HOME>/fish-soul-config.json`，按需填写新环境的配置。
+**GoalAction 目前默认关闭。** 现有 GoalAction 尚未接通受控的真实工具执行器，不能将“发送消息成功”当作“目标已完成”；不提供未经授权的自主文件操作、系统命令或对外行动能力。
 
-所有数据库都位于 `<DSH_HOME>/fish-soul/`。插件使用 Node 内置的 SQLite，在相关模块首次打开数据库时自动建库并执行迁移。**无需安装数据库服务器、手动导入 SQL 或从旧机复制数据库。**
+## 二、系统如何工作？
+
+~~~text
+DSH / QQ / 可选语音、屏幕、Live2D
+                │
+                ▼
+     NeuroLife / Fish Soul 插件
+       ├─ Persona / World Info
+       ├─ Memory / FactStick / Retrieval
+       ├─ Mood / Thought / Stance
+       ├─ Goal / Growth / Self Model
+       ├─ NextGen P0–P6
+       └─ RamKo / Owner Review
+                │
+       ┌────────┼─────────┐
+       ▼        ▼         ▼
+  本地 SQLite   DSH 模型    Embedding 服务（可选）
+  记忆/状态库   对话与提炼   语义向量检索
+~~~
+
+**聊天模型 API 与 Embedding API 是两条独立链路。** 记忆可在本地 SQLite 中存储并通过 BM25 检索；语义检索才需要单独的 Embedding 服务。若把 Embedding 配置成云端接口，记忆正文和检索查询可能发给服务商。
+
+## 三、已经完成并验证了什么？
+
+截至 **2026-11-29**，公开候选相关的测试与审计有以下证据：
+
+- **源码和依赖归档：** 完成 NeuroLife 核心源码、可分发的相关组件、配置模板、依赖清单和中文文档的整理；未把 DSH 宿主、私人记忆库和模型权重当作可直接分发的项目资源。
+- **基础隔离安装：** 在独立目录完成文件校验、安装、重复执行以及配置/SQLite 数据保留测试。
+- **DSH CLI：** 在 Windows 上验证官方 CLI 能创建真实测试 Profile 并注册 `dsh-fish-soul`；`--dump-config` 可看到插件静态注册。
+- **本地长期记忆：** 隔离 SQLite 基础记忆读写及 BM25 检索通过。
+- **真实本地 Embedding：** 独立 Python/ONNX `bge-small-zh-v1.5` 服务完成 **512 维向量推理、SQLite 向量写入和语义召回**；测试端口独立于正式服务。
+- **认知初始化：** Persona、Mood、Thought、Stance、Goal 的部分隔离初始化与回归测试通过。
+- **生产保护：** 安装测试限定在独立目录；正式源码和配置哈希未见变化，数据库完整性正常，但缺少每轮测试前后的即时 DB 哈希，不能声称正式数据库逐字节不变。
+
+### 尚未完成或不能宣称通过
+
+- **用户只交给 DSH 一个 MD，自动从 GitHub 下载 ZIP 并首装完成：未通过完整验收。** 目前相关命令可分别运行，但完整自动编排仍有问题。
+- **新版发行包在真实 DSH Host 中启动、加载插件并注册工具：待验证。** `dsh plugin add` 成功不等于 Host 已加载。
+- QQ、模型对话、Native/Subagent、Owner/访客权限和 P3/P6 的**新版真实集成验收**：待完成。
+- 备份与完整回滚：当前自动安装版本未完成真机全流程验收。
+- 本地向量示例**没有随包提供已验证来源和哈希的完整模型权重及 tokenizer 自动获取链路**。
+- **安全边界、第三方代码再分发与许可证问题仍有阻断**；公开发布之前必须核查和处理。
+
+项目现在更适合用于**隔离测试、功能研究和继续开发**，尚不适合宣传成零配置、全功能稳定发行版。
+
+## 四、运行需要哪些环境？
+
+以下区分**核心必需**和**按功能选择**。验证过的具体版本是测试环境记录，不代表其他版本一定兼容。
+
+| 环境 / 依赖 | 是否必需 | 用途及说明 |
+| --- | --- | --- |
+| **Windows 10/11 x64** | 当前主要测试平台 | 使用 Windows PowerShell 5.1；其他系统尚未完成同等验收 |
+| **DeepSeek Harness Desktop / CLI** | **必需** | 插件宿主、模型和插件生命周期；CLI 测试版本 **0.2.1-rc.5**，新版真实 Host 兼容待验收 |
+| **Node.js 24+**，支持 `node:sqlite` | **必需** | 插件 ESM、SQLite 等能力；测试版本 **24.21.0**，需检查 DSH 内置运行时与命令行 Node 是否一致 |
+| **聊天模型或模型服务** | 使用 AI 对话时必需 | 在 DSH 中配置可用的 LLM Provider 与凭据；NeuroLife **不提供免费模型额度或 API Key** |
+| **SQLite** | 核心使用 | 通过 Node 内置模块管理本地数据库，**无需另装 SQLite 数据库服务器** |
+| **pnpm / DSH 提供的包管理环境** | 视安装方式而定 | 用于 DSH Profile 依赖注册；曾使用 **pnpm 11.28.5** 测试 |
+| **Python 3.12 x64** | 可选 | 本地 Embedding、VTS 桥接、部分桌面语音；隔离测试版本 **3.12.10** |
+| **NumPy / ONNX Runtime / tokenizers** | 使用随包 BGE 服务时必需 | 由 `services/embedding/requirements.txt` 管理；还需要合法取得的模型工件 |
+| **ffmpeg** | 可选 | 按需支持音视频处理，需可从 PATH 或配置路径访问 |
+| **QQ / OneBot / SnowLuma** | 可选 | QQ 通道和各自登录/权限配置，不随 ZIP 自动登录 |
+| **ASR / TTS、音频设备** | 可选 | 语音识别与合成，可涉及单独服务和授权 |
+| **See-Now、VTube Studio / Live2D** | 可选 | 屏幕事件与虚拟形象，需要对应插件、桥接服务和合法素材 |
+
+### 长期记忆与 Embedding
+
+**不装 Embedding 也能先用基础记忆：** SQLite 存储与 BM25 关键词检索不要求单独的 Python 模型服务。
+
+如果需要语义向量检索，可在验证兼容性后选择：
+
+| 方案 | 地址示例 | 说明 |
+| --- | --- | --- |
+| 本地 BGE ONNX | `http://127.0.0.1:8010` | `bge-small-zh-v1.5`，独立沙箱测试得到 512 维向量；需要 Python、ONNX 权重、tokenizer 与 `BGE_MODEL_DIR` |
+| 本地 Ollama | `http://127.0.0.1:11434/v1` | 可选 `bge-m3`；与上述模型不同，**不是默认必需依赖**，不能直接复用旧向量索引 |
+| 第三方兼容 Embedding API | 服务商提供的基地址 | 需要服务商指定的模型与凭据；注意记忆文本可能离开本机 |
+
+插件按 OpenAI 兼容形式请求 `POST <baseURL>/embeddings`。具体配置字段、非空 Key 要求、模型下载和索引迁移注意事项，请阅读[使用手册](NEUROLIFE_USER_GUIDE.md)。**不要为了切换模型直接覆盖现有向量数据库。**
+
+### 本地数据与隐私
+
+主要数据库通常位于目标 DSH 用户目录的 `fish-soul/` 下：
 
 | 文件 | 用途 |
 | --- | --- |
-| `soul.db` | 长期记忆、关系、日程、向量索引以及部分运行状态 |
-| `chat-archive.db` | 本地聊天文本归档 |
-| `neurolife-self-model.sqlite` | 自我模型判断、记忆提案和审核记录 |
+| `soul.db` | 长期记忆、认知状态、部分向量数据 |
+| `chat-archive.db` | 聊天归档 |
+| `neurolife-self-model.sqlite` | 自我模型及审阅记录 |
 
-测试包附建库与迁移代码、脱敏配置模板及可选的合成数据。新机从空库开始，测试时自行创建新人格。原机人格、真实聊天、记忆、索引和凭证留在原机。定期记忆审阅直接读取本地 SQLite。Embedding 用于记忆向量化和语义召回。
+具体路径取决于当前 `DSH_HOME` 与配置。公开源码包**不应包含**个人 Persona、真实数据库、聊天内容、向量索引、QQ 登录态、Cookie 或 API Token。升级时应先备份，避免把旧备份覆盖到已有新记忆的数据库上。
 
-### 安装并配置 Embedding（必需）
+## 五、如何安装与开始使用？
 
-新机完整验收需要启用 Embedding。下面用本地 Ollama 和支持中文的 `bge-m3`。请先按前面的安装步骤准备独立的 `DSH_HOME`，并用测试包模板生成该目录下的 `fish-soul-config.json`。
+### 方案 A：让 DSH Agent 协助安装（推荐的目标流程）
 
-**1. 安装 Ollama**
+先阅读 **[INSTALL_NEUROLIFE_WITH_DSH.md](INSTALL_NEUROLIFE_WITH_DSH.md)**，再把该文件交给具备文件和 Shell 工具权限的 DSH Agent，要求它先检查发行包来源、环境、写入范围与备份计划，得到授权后再安装。
 
-```powershell
-winget install -e --id Ollama.Ollama --accept-source-agreements --accept-package-agreements
-```
+**注意：当前固定的 `v0.1.0-beta.1` 可能仍是 Release 草稿，公开下载尚不可用；Agent 自动安装闭环尚未通过。** 文档能指导安装，但不能保证“只发 MD 就一键成功”。
 
-**2. 确认服务在运行，下载模型**
+### 方案 B：下载安装 ZIP，交给 DSH 安装
 
-安装后重新打开 PowerShell。如果 Ollama 已在后台运行，直接下载模型。如果连接失败，打开 Ollama，或在另一个 PowerShell 窗口运行 `ollama serve`，保持该窗口打开。
+在发行包通过安全、许可和安装验收并公开后，从 [Releases](https://github.com/rimho721-maker/NeuroLife/releases) 获取对应 ZIP 与 `.sha256` 文件。向 DSH Agent 提供文件或本地绝对路径，由它校验、解压、执行预检和官方插件注册流程。不要混用不同版本的安装器或文件名。
 
-```powershell
-ollama pull bge-m3
-```
+**建议从全新、独立的 DSH Profile 和空白数据库开始测试**，不要直接覆盖正在使用的 AI 人格与记忆。
 
-**3. 验证 OpenAI 兼容接口**
+安装后按顺序验证：文件校验 → Profile 注册 → 用户正常重开 DSH → Host 实际加载 → 模型对话 → 记忆写入/检索 → 可选 QQ 和多模态。需要重开 DSH 时由用户自行正常操作，当前 Agent 不应强制结束自身宿主。
 
-```powershell
-$body = @{
-  model = 'bge-m3'
-  input = @('Embedding 安装测试')
-} | ConvertTo-Json -Depth 5
+详细操作、配置与故障排查：[NEUROLIFE_USER_GUIDE.md](NEUROLIFE_USER_GUIDE.md)。
 
-$result = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/v1/embeddings' `
-  -Method Post -ContentType 'application/json; charset=utf-8' `
-  -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
+## 六、可选平台和多模态能力
 
-$result.data[0].embedding.Count
-```
+QQ（OneBot/SnowLuma）、ASR/TTS、桌面声音、See-Now、VTube Studio/Live2D 等组件**不是核心安装的硬依赖**。它们各自需要独立服务、兼容版本、权限和实际验收。
 
-返回大于 0 的向量维度后再继续。参考 [Ollama Windows 安装说明](https://docs.ollama.com/windows)、[bge-m3 模型页](https://ollama.com/library/bge-m3)和 [OpenAI 兼容接口](https://docs.ollama.com/api/openai-compatibility)。
+默认应关闭高风险外部工具自动执行、未授权主动外发、麦克风与屏幕采集。只有在 Owner 身份、渠道权限和服务状态已确认时才逐项启用。
 
-**4. 写入 Fish Soul 配置**
+## 七、目前已知的问题与开发方向
 
-先正常退出 DSH，使用启动测试实例时的同一个 `DSH_HOME`。下面用示例路径，请改成你自己的测试目录。
+- 统一安装 MD、Release 文件和自动安装器，实现全新 DSH_HOME 下的真实初始化、官方注册和可靠验收。
+- 完成真实 Host 启动/工具注册、QQ 与 Native/Subagent 权限隔离、P3/P6 实际行为回归。
+- 修复 P1/P6 反馈作用域和重复证据等已知问题，验证偏好确实进入后续模型上下文。
+- 完成可复现的 Embedding 模型工件来源、版本校验、下载和新机推理测试。
+- 完成安全及许可证复核，建立可靠的升级、备份与回滚流程。
 
-```powershell
-$env:DSH_HOME = 'C:\NeuroLife\dsh-home'
-$cfgPath = Join-Path $env:DSH_HOME 'fish-soul-config.json'
+## 八、上游项目、第三方组件与许可证
 
-if (-not (Test-Path -LiteralPath $cfgPath -PathType Leaf)) {
-  throw "找不到配置文件，请先按安装步骤复制配置模板：$cfgPath"
-}
+NeuroLife 在 [Britneycode/dsh-fish-soul](https://github.com/Britneycode/dsh-fish-soul) 的基础上扩展，同时使用 DSH 及若干可选第三方组件。部分内部技术包名仍为 `dsh-fish-soul`，用于兼容已有 DSH 插件接口。
 
-$cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($null -eq $cfg.embedding) {
-  $cfg | Add-Member -NotePropertyName embedding -NotePropertyValue ([pscustomobject]@{}) -Force
-}
+**当前不能将整个 NeuroLife 或其中所有第三方源码笼统声明为 MIT 或其他统一许可证。** 上游版权通知、派生代码许可、可选桥接器和资源的再分发条件仍需按实际文件核对。在安全和许可阻断关闭前，不应把候选 ZIP 作为已获公开分发批准的稳定版本。
 
-$values = @{
-  enabled = $true
-  baseURL = 'http://127.0.0.1:11434/v1'
-  apiKey = 'local'
-  model = 'bge-m3'
-  timeoutMs = 800
-}
-foreach ($key in $values.Keys) {
-  $cfg.embedding | Add-Member -NotePropertyName $key -NotePropertyValue $values[$key] -Force
-}
+> 仓库根目录的 `NeuroLife_Windows_NewMachine_20261116.zip` 是**较早的测试归档**，不是当前 GitHub Release 候选。其安全与许可证也应单独复核，不建议新用户直接用于现有环境升级。
 
-$backupPath = "$cfgPath.$(Get-Date -Format 'yyyyMMdd-HHmmss').bak"
-Copy-Item -LiteralPath $cfgPath -Destination $backupPath -ErrorAction Stop
-[System.IO.File]::WriteAllText(
-  $cfgPath,
-  ($cfg | ConvertTo-Json -Depth 30),
-  [System.Text.UTF8Encoding]::new($false)
-)
-```
+## 九、反馈与贡献
 
-**5. 重开 DSH 并验证向量召回**
+反馈问题时请附：Windows、DSH/CLI、Node 版本，实际安装包版本、复现步骤，以及**脱敏后的**错误和测试输出。不要提交 API Key、Owner 标识、QQ Token、个人聊天记录、Persona 或本地数据库。
 
-保持 Ollama 运行，从设置了同一 `DSH_HOME` 的 PowerShell 重新启动 DSH。用新机的合成记忆测试写入和语义召回，并在 RamKo 核对向量状态。接口返回向量只证明 Ollama 可用，插件召回还要实测。如果本地模型首次加载超过 800 毫秒，可适当提高 `embedding.timeoutMs` 后重试。
-
-## 使用
-
-- **手动审阅**：进入 **RamKo → 认知 → 自主活动 → 自我模型 → 提交记忆审阅草稿**。填写测试提案，在「待审阅提案与历史」中确认显示，再采纳或拒绝。
-- **定期记忆审阅**：在自我模型页开启独立开关，等待约一个调度周期（约 10 分钟），再刷新待审列表。没有符合条件的记忆时可以零提案。此功能读取本地 SQLite。
-- **向量召回**：完成上面的 Ollama 安装和插件配置后，再在 RamKo 验证语义检索。其他外部服务按需配置。
-
-## 目录
-
-| 路径 | 内容 |
-| --- | --- |
-| `plugin/` | Fish Soul 插件源码 |
-| `profile/` | DSH profile 模板、工作区配置和参考锁文件 |
-| `config/` | 脱敏配置模板 |
-| `synthetic/` | 合成记忆和 Thought 测试数据 |
-| `docs/` | 安装步骤、外部依赖说明和验收清单 |
-
-## 测试与反馈
-
-提交问题时请附 Windows、DSH 和 Node 版本、复现步骤、预期结果以及脱敏后的日志。测试包使用空库和合成数据。请将真实人格、聊天记录、数据库、Cookie、Token 和 API Key 保存在本机。
-
-## 上游与许可
-
-上游项目为 [Britneycode/dsh-fish-soul](https://github.com/Britneycode/dsh-fish-soul)，上游插件声明采用 MIT 许可。分发源码时请随附上游原始许可和版权声明，并保留第三方组件各自的许可文件。
+欢迎就记忆召回、认知模块、DSH 兼容性、自动安装、隐私和许可问题提出反馈。未经过真实运行验证的功能，请明确注明测试环境与证据。
