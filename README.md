@@ -179,7 +179,7 @@ NeuroLife 在 [Britneycode/dsh-fish-soul](https://github.com/Britneycode/dsh-fis
 
 **当前不能将整个 NeuroLife 或其中所有第三方源码笼统声明为 MIT 或其他统一许可证。** 上游版权通知、派生代码许可、可选桥接器和资源的再分发条件仍需按实际文件核对。在安全和许可阻断关闭前，不应把候选 ZIP 作为已获公开分发批准的稳定版本。
 
-> 仓库根目录的 `NeuroLife_Windows_NewMachine_20261116.zip` 是**较早的测试归档**，不是当前 GitHub Release 候选。其安全与许可证也应单独复核，不建议新用户直接用于现有环境升级。
+> 早期测试归档 `NeuroLife_Windows_NewMachine_20261116.zip` 已从 `main` 当前目录移除（旧 Git 历史仍保留），避免与新版混淆。后续发布文件统一放在 GitHub Releases，且需核对安全和授权后再分发。
 
 ## 九、反馈与贡献
 
