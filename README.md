@@ -15,6 +15,7 @@ NeuroLife 是一个基于 [Fish Soul](https://github.com/Britneycode/dsh-fish-so
 | 下载安装、配置、使用、备份 | [中文使用手册](NEUROLIFE_USER_GUIDE.md) |
 | 将安装任务交给 DSH Agent | [DSH 安装说明](INSTALL_NEUROLIFE_WITH_DSH.md) |
 | 发布包与版本 | [GitHub Releases](https://github.com/rimho721-maker/NeuroLife/releases)（当前候选可能尚未公开） |
+| 测试边界和风险 | [Beta 测试说明](BETA_TESTING.md) |
 
 ## 一、NeuroLife 能做什么？
 
